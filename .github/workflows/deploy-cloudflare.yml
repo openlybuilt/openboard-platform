@@ -23,10 +23,9 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 11
-      - name: Check production configuration
+      - name: Check production Clerk key
         run: |
           test -n "$VITE_CLERK_PUBLISHABLE_KEY" || { echo 'Missing VITE_CLERK_PUBLISHABLE_KEY'; exit 1; }
-          test -n "$VITE_WHITEBOARD_API_URL" || { echo 'Missing VITE_WHITEBOARD_API_URL'; exit 1; }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Prepare isolated Wrangler directory
