@@ -314,8 +314,11 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   const text=formatVectorMatrix(rows),fontSize=state.currentItemFontSize;
   const [base]=convertToExcalidrawElements([{type:'text',x:vectorMatrixPosition.worldX,y:vectorMatrixPosition.worldY,text,fontFamily:FONT_FAMILY.Cascadia,fontSize,strokeColor:state.currentItemStrokeColor,textAlign:'left',roughness:0}],{regenerateIds:true});
   const width=Math.max(base.width,...text.split('\n').map(line=>line.length*fontSize*.68));
-  const element={...base,width,autoResize:true,customData:{kind:'openboard-vector-matrix',columns:rows[0].length}};
-  api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),element],appState:{selectedElementIds:{[element.id]:true}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
+  const padding=8,groupId=crypto.randomUUID();
+  const [hitbox]=convertToExcalidrawElements([{type:'rectangle',x:vectorMatrixPosition.worldX-padding,y:vectorMatrixPosition.worldY-padding,width:width+padding*2,height:base.height+padding*2,strokeColor:'transparent',backgroundColor:'#ffffff01',fillStyle:'solid',roughness:0}],{regenerateIds:true});
+  const groupedHitbox={...hitbox,groupIds:[groupId],customData:{kind:'openboard-vector-matrix-hitbox'}};
+  const element={...base,width,autoResize:true,groupIds:[groupId],customData:{kind:'openboard-vector-matrix',columns:rows[0].length}};
+  api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),groupedHitbox,element],appState:{selectedElementIds:{[groupedHitbox.id]:true,[element.id]:true}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
   setVectorMatrixPosition(null);
  }
  function insertFlowchart(index:number){
