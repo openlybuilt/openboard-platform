@@ -568,7 +568,10 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
    if(!api||tool.type!=='selection'||pointer.drag.hasOccurred||pointer.boxSelection.hasOccurred||pointer.withCmdOrCtrl||modifiedPointer.current)return;
    const {x,y}=pointer.origin;
    const text=textAt(x,y);
-   if(text){setTimeout(()=>{if(!api.getAppState().editingTextElement)api.updateScene({appState:{selectedElementIds:{[text.id]:true}}})},0);return}
+   if(text){
+    if(text.customData?.kind==='openboard-vector-matrix')return;
+    setTimeout(()=>{if(!api.getAppState().editingTextElement)api.updateScene({appState:{selectedElementIds:{[text.id]:true}}})},0);return;
+   }
    const hit=lineAt(x,y)??shapeAt(x,y);
    if(hit&&hit.id!==pointer.hit.element?.id&&!hit.groupIds.length)setTimeout(()=>{if(!api.getAppState().editingTextElement)api.updateScene({appState:{selectedElementIds:{[hit.id]:true}}})},0);
  };
