@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { parseVectorMatrixRow, type VectorMatrixRow } from './vector-matrix';
+import { alignVectorMatrixRows, parseVectorMatrixRow, type VectorMatrixRow } from './vector-matrix';
 
 export function VectorMatrixComposer({position,onFinish,onCancel}:{position:{x:number;y:number};onFinish:(rows:VectorMatrixRow[])=>void;onCancel:()=>void}) {
  const [rows,setRows]=useState<VectorMatrixRow[]>([]);
@@ -32,7 +32,7 @@ export function VectorMatrixComposer({position,onFinish,onCancel}:{position:{x:n
  return <div className="vector-matrix-composer" style={style} role="group" aria-label="Vector or matrix editor" onPointerDown={event=>event.stopPropagation()}>
   <span className="vector-matrix-bracket vector-matrix-bracket-left" aria-hidden="true">[</span>
   <div className="vector-matrix-lines">
-   {rows.map((row,index)=><div className="vector-matrix-row" key={index}>{row.join(', ')}</div>)}
+   {alignVectorMatrixRows(rows).map((row,index)=><div className="vector-matrix-row" key={index}>{row}</div>)}
    <input ref={inputRef} aria-label={columns===undefined?'Vector values':'Next matrix row'} aria-invalid={invalid} value={draft} style={{width:`${longest}ch`}} onChange={event=>{setDraft(event.target.value);setInvalid(false)}} onKeyDown={keyDown}/>
   </div>
   <span className="vector-matrix-bracket vector-matrix-bracket-right" aria-hidden="true">]</span>
