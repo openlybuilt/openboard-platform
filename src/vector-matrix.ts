@@ -13,7 +13,7 @@ export function alignVectorMatrixRows(rows: readonly VectorMatrixRow[]): string[
   ) ?? [];
   return rows.map(row => row.map((cell, column) =>
     column === row.length - 1 ? cell : cell.padEnd(columnWidths[column]),
-  ).join(', '));
+  ).join('  '));
 }
 
 export function formatVectorMatrix(rows: readonly VectorMatrixRow[]): string {

@@ -27,14 +27,14 @@ export function VectorMatrixComposer({position,onFinish,onCancel}:{position:{x:n
   setRows(previous=>[...previous,row]);setDraft('');setInvalid(false);
  }
 
- const longest=Math.max(1,draft.length,...rows.map(row=>row.join(', ').length));
- const style={left:position.x,top:position.y,'--array-bracket-size':`${Math.max(32,(rows.length+1)*26)}px`} as CSSProperties;
+ const longest=Math.max(1,draft.length,...alignVectorMatrixRows(rows).map(row=>row.length));
+ const style={left:position.x,top:position.y} as CSSProperties;
  return <div className="vector-matrix-composer" style={style} role="group" aria-label="Vector or matrix editor" onPointerDown={event=>event.stopPropagation()}>
-  <span className="vector-matrix-bracket vector-matrix-bracket-left" aria-hidden="true">[</span>
+  <span className="vector-matrix-bracket vector-matrix-bracket-left" aria-hidden="true" />
   <div className="vector-matrix-lines">
    {alignVectorMatrixRows(rows).map((row,index)=><div className="vector-matrix-row" key={index}>{row}</div>)}
    <input ref={inputRef} aria-label={columns===undefined?'Vector values':'Next matrix row'} aria-invalid={invalid} value={draft} style={{width:`${longest}ch`}} onChange={event=>{setDraft(event.target.value);setInvalid(false)}} onKeyDown={keyDown}/>
   </div>
-  <span className="vector-matrix-bracket vector-matrix-bracket-right" aria-hidden="true">]</span>
+  <span className="vector-matrix-bracket vector-matrix-bracket-right" aria-hidden="true" />
  </div>;
 }
