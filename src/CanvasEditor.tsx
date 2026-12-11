@@ -311,8 +311,10 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
  function insertVectorMatrix(rows:VectorMatrixRow[]){
   if(!api||!vectorMatrixPosition)return;
   const state=api.getAppState();
-  const [base]=convertToExcalidrawElements([{type:'text',x:vectorMatrixPosition.worldX,y:vectorMatrixPosition.worldY,text:formatVectorMatrix(rows),fontFamily:FONT_FAMILY.Cascadia,fontSize:state.currentItemFontSize,strokeColor:state.currentItemStrokeColor,textAlign:'left',roughness:0}],{regenerateIds:true});
-  const element={...base,customData:{kind:'openboard-vector-matrix',columns:rows[0].length}};
+  const text=formatVectorMatrix(rows),fontSize=state.currentItemFontSize;
+  const [base]=convertToExcalidrawElements([{type:'text',x:vectorMatrixPosition.worldX,y:vectorMatrixPosition.worldY,text,fontFamily:FONT_FAMILY.Cascadia,fontSize,strokeColor:state.currentItemStrokeColor,textAlign:'left',roughness:0}],{regenerateIds:true});
+  const width=Math.max(base.width,...text.split('\n').map(line=>line.length*fontSize*.68));
+  const element={...base,width,autoResize:true,customData:{kind:'openboard-vector-matrix',columns:rows[0].length}};
   api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),element],appState:{selectedElementIds:{[element.id]:true}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
   setVectorMatrixPosition(null);
  }
