@@ -8,6 +8,20 @@ export function VectorMatrixComposer({position,onFinish,onCancel}:{position:{x:n
  const inputRef=useRef<HTMLInputElement>(null);
  const columns=rows[0]?.length;
  useEffect(()=>inputRef.current?.focus(),[]);
+ useEffect(()=>{
+  function finishOnOutsideClick(event:PointerEvent){
+   const target=event.target;
+   if(target instanceof Element&&target.closest('.vector-matrix-composer'))return;
+   if(draft.trim()){
+    const row=parseVectorMatrixRow(draft,columns);
+    if(row){onFinish([...rows,row]);return}
+    setInvalid(true);event.preventDefault();event.stopPropagation();return;
+   }
+   if(rows.length)onFinish(rows);else onCancel();
+  }
+  document.addEventListener('pointerdown',finishOnOutsideClick,true);
+  return()=>document.removeEventListener('pointerdown',finishOnOutsideClick,true);
+ },[columns,draft,onCancel,onFinish,rows]);
 
  function finish(){if(rows.length)onFinish(rows);else onCancel()}
  function keyDown(event:KeyboardEvent<HTMLInputElement>){
