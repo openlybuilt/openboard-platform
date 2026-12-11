@@ -70,6 +70,7 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
  const [swapTarget,setSwapTarget]=useState<{x:number;y:number;width:number;height:number;angle:number}|null>(null);
  const [codeBlocks,setCodeBlocks]=useState<Array<{id:string;x:number;y:number;width:number;height:number;angle:number;zoom:number;data:Record<string,unknown>}>>([]);
  const [matrices,setMatrices]=useState<Array<{element:ExcalidrawTextElement;x:number;y:number;zoom:number;editing:boolean}>>([]);
+ const [matrixEdit,setMatrixEdit]=useState<{id:string;x:number;y:number;value:string}|null>(null);
  const [activeTool,setActiveTool]=useState('selection');
  const [vectorMatrixTool,setVectorMatrixTool]=useState(false);
  const [vectorMatrixPosition,setVectorMatrixPosition]=useState<{x:number;y:number;worldX:number;worldY:number}|null>(null);
@@ -312,8 +313,7 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   const state=api.getAppState(),zoom=state.zoom.value;
   const worldX=(event.clientX-state.offsetLeft)/zoom-state.scrollX;
   const worldY=(event.clientY-state.offsetTop)/zoom-state.scrollY;
-  const width=Math.min(420,Math.max(220,bounds.width-24));
-  setVectorMatrixPosition({x:Math.max(12,Math.min(bounds.width-width-12,event.clientX-bounds.left)),y:Math.max(48,Math.min(bounds.height-150,event.clientY-bounds.top)),worldX,worldY});
+  setVectorMatrixPosition({x:event.clientX-bounds.left,y:event.clientY-bounds.top,worldX,worldY});
   setVectorMatrixTool(false);api.setActiveTool({type:'selection'});
   return true;
  }
@@ -322,11 +322,11 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   const state=api.getAppState();
   const text=formatVectorMatrix(rows),fontSize=state.currentItemFontSize;
   const [base]=convertToExcalidrawElements([{type:'text',x:vectorMatrixPosition.worldX,y:vectorMatrixPosition.worldY,text,fontFamily:FONT_FAMILY.Cascadia,fontSize,strokeColor:state.currentItemStrokeColor,textAlign:'left',roughness:0}],{regenerateIds:true});
-  const width=Math.max(base.width,...text.split('\n').map(line=>line.length*fontSize*.68));
-  const padding=8,groupId=crypto.randomUUID();
-  const [hitbox]=convertToExcalidrawElements([{type:'rectangle',x:vectorMatrixPosition.worldX-padding,y:vectorMatrixPosition.worldY-padding,width:width+padding*2,height:base.height+padding*2,strokeColor:'transparent',backgroundColor:'#ffffff01',fillStyle:'solid',roughness:0}],{regenerateIds:true});
+  const padding=4,groupId=crypto.randomUUID();
+  const visualWidth=Math.max(...rows.map(row=>row.join('  ').length))*9.64+34;
+  const [hitbox]=convertToExcalidrawElements([{type:'rectangle',x:vectorMatrixPosition.worldX-padding,y:vectorMatrixPosition.worldY-padding,width:visualWidth+padding*2,height:rows.length*24.8+padding*2,strokeColor:'transparent',backgroundColor:'#ffffff01',fillStyle:'solid',roughness:0}],{regenerateIds:true});
   const groupedHitbox={...hitbox,groupIds:[groupId],customData:{kind:'openboard-vector-matrix-hitbox'}};
-  const element={...base,width,autoResize:true,strokeColor:'transparent',groupIds:[groupId],customData:{kind:'openboard-vector-matrix',columns:rows[0].length,matrixColor:state.currentItemStrokeColor}};
+  const element={...base,width:visualWidth,height:rows.length*24.8,autoResize:true,strokeColor:'transparent',groupIds:[groupId],customData:{kind:'openboard-vector-matrix',columns:rows[0].length,matrixColor:state.currentItemStrokeColor}};
   api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),groupedHitbox,element],appState:{selectedElementIds:{[groupedHitbox.id]:true,[element.id]:true}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
   setVectorMatrixPosition(null);
  }
@@ -555,7 +555,28 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   const text=textAt((event.clientX-state.offsetLeft)/state.zoom.value-state.scrollX,(event.clientY-state.offsetTop)/state.zoom.value-state.scrollY);
   if(!text||text.type!=='text')return;
   event.preventDefault();event.stopPropagation();
+  if(text.customData?.kind==='openboard-vector-matrix'){
+   const bounds=canvasRef.current?.getBoundingClientRect();if(!bounds)return;
+   setMatrixEdit({id:text.id,x:(text.x+state.scrollX)*state.zoom.value,y:(text.y+state.scrollY)*state.zoom.value,value:text.text.split('\n').map(row=>row.replace(/^[\s\[⎡⎢⎣]+|[\s\]⎤⎥⎦]+$/g,'')).join('\n')});
+   return;
+  }
   startEditingText(text);
+ }
+ function finishMatrixEdit(){
+  if(!api||!matrixEdit)return;
+  const rows=matrixEdit.value.split('\n').filter(line=>line.trim()).map(line=>line.trim().split(/\s*,\s*|\s{2,}/));
+  if(!rows.length||rows.some(row=>row.length!==rows[0].length||row.some(cell=>!cell.trim())))return;
+  const text=formatVectorMatrix(rows);
+  const current=api.getSceneElementsIncludingDeleted();
+  const matrix=current.find(element=>element.id===matrixEdit.id);
+  const width=Math.max(...text.split('\n').map(line=>line.replace(/^[\s\[⎡⎢⎣]+|[\s\]⎤⎥⎦]+$/g,'').length))*9.64+34;
+  const height=rows.length*24.8;
+  api.updateScene({elements:current.map(element=>{
+   if(element.id===matrixEdit.id&&element.type==='text')return newElementWith(element,{text,originalText:text,width,height});
+   if(matrix&&element.type==='rectangle'&&element.customData?.kind==='openboard-vector-matrix-hitbox'&&element.groupIds.some(id=>matrix.groupIds.includes(id)))return newElementWith(element,{width:width+8,height:height+8});
+   return element;
+  }),captureUpdate:CaptureUpdateAction.IMMEDIATELY});
+  setMatrixEdit(null);
  }
  const selectShapeInterior:NonNullable<ExcalidrawProps['onPointerUp']>=(tool,pointer)=>{
    if(api&&tool.type==='selection'&&pointer.boxSelection.hasOccurred&&!api.getAppState().editingLinearElement){
@@ -590,7 +611,8 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
  return <main className="editor"><div className="editor-head"><button className="back" aria-label="All boards" title="All boards" onClick={onBack}><ArrowLeft size={17}/></button><div className="name-wrap"><input aria-label="Board name" value={board.name} maxLength={100} onFocus={e=>{const input=e.currentTarget;requestAnimationFrame(()=>{if(document.activeElement===input)input.setSelectionRange(0,0)})}} onChange={e=>update({...board,name:e.target.value})} onBlur={()=>{if(!board.name.trim())update({...board,name:'Untitled board'})}}/></div><span className="save-status" data-status={saveStatus??undefined} role="status" aria-live="polite">{saveStatus==='saving'?'Saving...':saveStatus==='saved'?'Saved':saveStatus==='sync-unavailable'?'Not saved, account sync unavailable':saveStatus==='not-saved'?<>Not saved, {onGuestSignIn?<button type="button" className="save-sign-in" onClick={onGuestSignIn}>please <span>sign in</span></button>:'please sign in'}</>:''}</span></div><div className="canvas-wrap excalidraw-wrap" ref={canvasRef} data-background={background} style={{"--grid-size":`${gridView.size}px`,"--grid-x":`${gridView.x}px`,"--grid-y":`${gridView.y}px`,...(board.canvasColor?{"--canvas-color":board.canvasColor}:{})} as CSSProperties} data-show-properties={showProperties} onPointerDownCapture={e=>{if(placeVectorMatrixEditor(e))return;modifiedPointer.current=e.shiftKey||e.altKey||e.ctrlKey||e.metaKey;startLabelDrag(e);if(!labelDrag.current)selectTextInTextTool(e)}} onPointerMoveCapture={moveLabelDrag} onPointerUpCapture={e=>endLabelDrag(e)} onPointerCancelCapture={e=>endLabelDrag(e,true)} onDoubleClickCapture={editTextOnDoubleClick} onKeyDownCapture={e=>{if(vectorMatrixTool&&e.key==='Escape'){e.preventDefault();e.stopPropagation();setVectorMatrixTool(false);return}typeIntoSelectedText(e)}} onClickCapture={e=>{if((e.target as Element).closest('.selected-shape-actions'))styleIntent.current=true}} onInputCapture={e=>{if((e.target as Element).closest('.selected-shape-actions'))styleIntent.current=true}}>
   <input ref={importRef} type="file" accept=".openboard,.excalidraw,application/json" hidden onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openDiagram(file)}}/>
   <Excalidraw theme={theme} initialData={{elements:initial,files:board.scene?.files,appState:{viewBackgroundColor:background==='plain'?(board.canvasColor??(theme==='dark'?'#f0f0f0':'#ffffff')):'transparent',currentItemRoughness:0,currentItemFontFamily:FONT_FAMILY.Helvetica,currentItemStrokeColor:'#000000',currentItemBackgroundColor:'#ffffff01',currentItemFillStyle:'solid',...preferences.current,...(board.scene?.viewport?{zoom:{value:board.scene.viewport.zoom as ReturnType<ExcalidrawImperativeAPI['getAppState']>['zoom']['value']},scrollX:board.scene.viewport.scrollX,scrollY:board.scene.viewport.scrollY}:{})},scrollToContent:!board.scene?.viewport}} excalidrawAPI={setApi} onChange={onChange} onPointerDown={bindContainedText} onPointerUp={selectShapeInterior} onScrollChange={rememberViewport} UIOptions={{tools:{image:false},canvasActions:{changeViewBackgroundColor:false,toggleTheme:true}}}/>
-  {matrices.map(({element,x,y,zoom,editing})=>editing||element.strokeColor!=='transparent'?null:<div key={element.id} className="matrix-canvas-overlay" style={{left:x,top:y,color:String(element.customData?.matrixColor??'#000000'),transform:`rotate(${element.angle}rad) scale(${zoom})`}}><span className="vector-matrix-bracket vector-matrix-bracket-left"/><div className="vector-matrix-lines">{element.text.split('\n').map((row,index)=><div className="vector-matrix-row" key={index}>{row.replace(/^[\s\[⎡⎢⎣]+|[\s\]⎤⎥⎦]+$/g,'')}</div>)}</div><span className="vector-matrix-bracket vector-matrix-bracket-right"/></div>)}
+  {matrices.map(({element,x,y,zoom,editing})=>editing||matrixEdit?.id===element.id||element.strokeColor!=='transparent'?null:<div key={element.id} className="matrix-canvas-overlay" style={{left:x,top:y,color:String(element.customData?.matrixColor??'#000000'),transform:`rotate(${element.angle}rad) scale(${zoom})`}}><span className="vector-matrix-bracket vector-matrix-bracket-left"/><div className="vector-matrix-lines">{element.text.split('\n').map((row,index)=><div className="vector-matrix-row" key={index}>{row.replace(/^[\s\[⎡⎢⎣]+|[\s\]⎤⎥⎦]+$/g,'')}</div>)}</div><span className="vector-matrix-bracket vector-matrix-bracket-right"/></div>)}
+  {matrixEdit&&<div className="vector-matrix-composer matrix-edit" style={{left:matrixEdit.x,top:matrixEdit.y}}><span className="vector-matrix-bracket vector-matrix-bracket-left"/><textarea autoFocus aria-label="Edit matrix values" value={matrixEdit.value} rows={Math.max(1,matrixEdit.value.split('\n').length)} style={{width:`${Math.max(1,...matrixEdit.value.split('\n').map(line=>line.length))}ch`}} onChange={event=>setMatrixEdit({...matrixEdit,value:event.target.value})} onBlur={finishMatrixEdit} onKeyDown={event=>{event.stopPropagation();if(event.key==='Escape'||(event.key==='Enter'&&(event.metaKey||event.ctrlKey))){event.preventDefault();finishMatrixEdit()}}}/><span className="vector-matrix-bracket vector-matrix-bracket-right"/></div>}
   {richText.map(({element,x,y,zoom,editing})=>{const style=textStyle(element);if(!style||editing)return null;return <div key={element.id} className="rich-text-overlay" aria-hidden="true" style={{left:x,top:y,width:element.width*zoom,height:element.height*zoom,fontFamily:fontName(element.fontFamily),fontSize:element.fontSize*zoom,lineHeight:element.lineHeight,color:style.color,fontWeight:style.bold?700:400,fontStyle:style.italic?'italic':'normal',textDecoration:style.underline?'underline':'none',textAlign:element.textAlign as CSSProperties['textAlign'],opacity:element.opacity/100,transform:`rotate(${element.angle}rad)`}}>{element.text}</div>})}
   {vectorMatrixPosition&&<VectorMatrixComposer position={vectorMatrixPosition} onFinish={insertVectorMatrix} onCancel={()=>setVectorMatrixPosition(null)}/>}
   <BoardMenu api={api} name={board.name} theme={theme} canvasColor={board.canvasColor} background={background} onThemeChange={onThemeChange} onOpen={()=>importRef.current?.click()} onShow={clearSelection}/>
