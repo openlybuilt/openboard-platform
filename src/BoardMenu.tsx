@@ -4,6 +4,7 @@ import type { DataURL, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/ty
 import type { FileId } from '@excalidraw/excalidraw/element/types';
 import { Ellipsis, FileDown, FolderOpen, Github, HelpCircle, Image, Moon, Search, Sun, Trash2, Twitter, X } from 'lucide-react';
 import { renderStyledText } from './text-format';
+import { withFigureArrowheads } from './FigureArrowheads';
 
 function download(blob: Blob, filename: string) {
  const url=URL.createObjectURL(blob);
@@ -75,7 +76,7 @@ export function BoardMenu({api,name,theme,canvasColor,background,onThemeChange,o
     files[id]={id,mimeType:'image/png',dataURL:canvas.toDataURL('image/png') as DataURL,created:Date.now()};
     return convertToExcalidrawElements([{id:element.id,type:'image',fileId:id,x:element.x,y:element.y,width:element.width,height:element.height,angle:element.angle,status:'saved'}],{regenerateIds:false});
    });
-   return renderStyledText(elements,files);
+   return renderStyledText(withFigureArrowheads(elements),files);
  }
  async function exportImage(format:'png'|'svg'){
   if(!api)return;

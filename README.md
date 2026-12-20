@@ -16,3 +16,7 @@ Clerk is disabled by default. To enable sign-in, set `VITE_CLERK_ENABLED=true` a
 The code in `src/vendor` includes components from [Arc Library](https://github.com/kuratlielia/arc-library) and [Bencho](https://bencho.dev/).
 
 Use **Open file** on the home page to import an `.openboard` or `.excalidraw` file as a new board. OpenBoard exports retain the canvas pattern, color, and viewport. Deleted boards move to **Recently deleted**, where they can be restored for 30 days before permanent removal.
+
+## Development guides
+
+- [Figure and table element skill](.agents/skills/figure-elements/SKILL.md) for figure, diagram, connector, and table implementation conventions.

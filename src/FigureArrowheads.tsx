@@ -1,6 +1,17 @@
+import type { Arrowhead, ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
+
 export type FigureArrowhead = 'arrow'|'bar'|'circle'|'circle_outline'|'crowfoot_one'|'crowfoot_many'|'crowfoot_one_or_many'|'diamond'|'diamond_outline'|'triangle'|'triangle_outline';
 
 export type FigureArrowMarker = { id:string; x:number; y:number; angle:number; color:string; width:number; scale:number; arrowhead:FigureArrowhead|null };
+
+export function withFigureArrowheads(elements:ExcalidrawElement[]) {
+ return elements.map(element=>{
+  if(element.type!=='arrow'||element.customData?.figureGuideArrow!==true)return element;
+  const heads=element.customData.figureGuideArrowheads as {start:FigureArrowhead|null;end:FigureArrowhead|null}|undefined;
+  if(!heads)return element;
+  return {...element,startArrowhead:heads.start as Arrowhead|null,endArrowhead:heads.end as Arrowhead|null};
+ });
+}
 
 function Head({marker}:{marker:FigureArrowMarker}) {
  const {x,y,angle,color,width,scale,arrowhead}=marker;
