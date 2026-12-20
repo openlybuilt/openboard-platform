@@ -34,7 +34,7 @@ export const flowcharts:Layout[]=[
   {x:590,y:75,width:150,label:'Matched output',fill:figureColors.salmon},
  ],edges:[
   {from:0,to:1,endArrowhead:null},{from:0,to:2,endArrowhead:null},
-  [1,3],[2,4],[3,5],[4,5],
+  [1,3],[2,4],[3,5],{from:4,to:5,strokeStyle:'dotted'},
   {from:3,to:4,strokeStyle:'dashed',label:'EMA'},
  ]},
  {name:'Vertical · 2 steps',nodes:[{x:0,y:0},{x:0,y:170}],edges:[[0,1]]},
