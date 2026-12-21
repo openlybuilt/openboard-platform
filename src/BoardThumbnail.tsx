@@ -6,6 +6,7 @@ import { addCodeThumbnail } from './code-thumbnail';
 import type { Board } from './storage';
 import { renderStyledText } from './text-format';
 import { ensureFrameFills } from './frame-fills';
+import { withFigureArrowheads } from './FigureArrowheads';
 
 export function BoardThumbnail({board,theme}:{board:Board;theme:'light'|'dark'}) {
  const [src,setSrc]=useState<string|null>(null);
@@ -16,7 +17,7 @@ export function BoardThumbnail({board,theme}:{board:Board;theme:'light'|'dark'})
   const elements=ensureFrameFills(board.scene?.elements ?? legacyElements(board)).filter((element):element is NonDeletedExcalidrawElement=>!element.isDeleted);
   if(!elements.length)return;
   // Keep code-card geometry in the exported bounds, and draw its saved contents below.
-  const exported=elements.map(element=>element.customData?.kind==='arc-code-block'?{...element,type:'rectangle' as const,link:null,strokeColor:'transparent',backgroundColor:'transparent'}:element);
+  const exported=withFigureArrowheads(elements.map(element=>element.customData?.kind==='arc-code-block'?{...element,type:'rectangle' as const,link:null,strokeColor:'transparent',backgroundColor:'transparent'}:element));
   const [minX,minY]=getCommonBounds(exported);
   const rendered=renderStyledText(exported,board.scene?.files??{});
   exportToSvg({elements:rendered.elements,files:rendered.files,appState:{exportBackground:false,exportWithDarkMode:theme==='dark'},exportPadding:16,skipInliningFonts:true}).then((svg:SVGSVGElement)=>{
