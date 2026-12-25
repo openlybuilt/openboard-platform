@@ -320,6 +320,34 @@ button:not(:disabled):active{transform:scale(.97)}
 @media(max-width:650px){.tool-dock{left:10px}}
 @media(prefers-reduced-motion:reduce){.flowchart-options,.flowchart-options.is-closed{transition:none}}
 
+.board-component-preview{width:min(760px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 32px);overflow:auto;margin:auto;padding:20px;border:1px solid #d8d8d8;border-radius:18px;background:#fff;color:#171717;box-shadow:0 18px 60px #0003}
+.board-component-preview::backdrop{background:#1119;backdrop-filter:blur(3px)}
+.board-component-preview-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.board-component-preview-header h2{margin:2px 0 0;font-size:22px;letter-spacing:-.025em}
+.board-component-preview-header button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ddd;border-radius:10px;background:transparent;color:inherit}
+.board-component-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#777}
+.board-component-preview-stage{position:relative;height:clamp(180px,40vw,320px);overflow:hidden;border:1px solid #e2e2e2;border-radius:15px;background:#f8f8f8 radial-gradient(#dedede 1px,transparent 1px);background-size:14px 14px;isolation:isolate}
+.board-component-preview-layer{position:absolute;inset:12px;border-radius:12px;overflow:hidden;transition:filter 180ms ease,transform 180ms ease,opacity 180ms ease}
+.board-component-preview-layer .board-art{width:100%;height:100%;padding:0;border:1px solid #d5d5d5;border-radius:12px;background:#fff;box-shadow:0 8px 24px #0002}
+.board-component-preview-layer .board-art-surface{border-radius:inherit}
+.board-component-preview-previous{z-index:1;opacity:.5;filter:blur(5px);transform:translate(calc(var(--layer-index)*8px),calc(var(--layer-index)*6px)) scale(.86);pointer-events:none}
+.board-component-preview-active{z-index:10}
+.board-component-preview-text{margin:14px 2px 0;color:#444;font-size:15px;line-height:1.55;white-space:pre-wrap}
+.board-component-layer-list{display:grid;gap:6px;margin-top:16px}
+.board-component-layer-list button{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;border:1px solid #e2e2e2;border-radius:9px;background:#fff;color:#222;text-align:left}
+.board-component-layer-list button[aria-pressed="true"]{border-color:#222;background:#f4f4f4}
+.board-component-picker form{display:grid;gap:10px}
+.board-component-picker form label{margin-top:4px;font-size:13px}
+.board-component-picker form select,.board-component-picker form textarea{width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:9px;background:#fff;color:#171717;font:inherit}
+.board-component-picker .board-art{height:150px;border:1px solid #ddd;border-radius:10px}
+.board-component-picker .board-menu-dialog-actions .board-menu-primary{display:inline-flex;align-items:center;gap:7px}
+.board-component-missing{display:grid;width:100%;height:100%;place-items:center;padding:20px;background:#f5f5f5;color:#666;text-align:center}
+.app[data-theme="dark"] .board-component-preview,.app[data-theme="dark"] .board-component-layer-list button,.app[data-theme="dark"] .board-component-picker form select,.app[data-theme="dark"] .board-component-picker form textarea{background:#2c2c2c;color:#f3f3f3;border-color:#555}
+.app[data-theme="dark"] .board-component-preview-stage{border-color:#505050;background-color:#252525;background-image:radial-gradient(#555 1px,transparent 1px)}
+.app[data-theme="dark"] .board-component-preview-layer .board-art{border-color:#555}
+.app[data-theme="dark"] .board-component-preview-text,.app[data-theme="dark"] .board-component-eyebrow{color:#bbb}
+@media(prefers-reduced-motion:reduce){.board-component-preview-layer{transition:none}}
+
 .canvas-wrap[data-background="dots"],.canvas-wrap[data-background="grid"]{background-color:#fff;background-size:var(--grid-size) var(--grid-size);background-position:var(--grid-x) var(--grid-y);animation:none}
 .canvas-wrap[data-background="dots"]{background-image:radial-gradient(circle,#c4c4c4 1px,transparent 1.2px)}
 .canvas-wrap[data-background="grid"]{background-image:linear-gradient(#dedede 1px,transparent 1px),linear-gradient(90deg,#dedede 1px,transparent 1px)}

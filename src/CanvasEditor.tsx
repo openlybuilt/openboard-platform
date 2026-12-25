@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { Excalidraw, convertToExcalidrawElements, getSceneVersion, getCommonBounds, FONT_FAMILY, newElementWith, CaptureUpdateAction } from '@excalidraw/excalidraw';
+import { Excalidraw, convertToExcalidrawElements, getSceneVersion, getCommonBounds, FONT_FAMILY, ROUNDNESS, newElementWith, CaptureUpdateAction } from '@excalidraw/excalidraw';
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types';
 import { BoardCodeBlock } from './BoardCodeBlock';
 import { VectorMatrixComposer } from './VectorMatrixComposer';
@@ -11,12 +11,13 @@ import './vendor/bencho/wake-slider.css';
 import type { ExcalidrawElementSkeleton } from '@excalidraw/excalidraw/data/transform';
 import type { ExcalidrawTextElement } from '@excalidraw/excalidraw/element/types';
 import { fontName, textStyle, type TextStyle } from './text-format';
-import { ArrowLeft, Menu, MousePointer2, Hand, Square, Diamond, Circle, ArrowUpRight, Minus, Pencil, Type, Frame, Code2, Eraser, SlidersHorizontal, Trash2, Workflow, Grid2X2, Check, Plus, ArrowLeftRight } from 'lucide-react';
+import { ArrowLeft, Menu, MousePointer2, Hand, Square, Diamond, Circle, ArrowUpRight, Minus, Pencil, Type, Frame, Code2, Eraser, SlidersHorizontal, Trash2, Workflow, Grid2X2, Check, Plus, ArrowLeftRight, PanelsTopLeft } from 'lucide-react';
 import { BoardMenu } from './BoardMenu';
 import { readBoardFile } from './board-file';
 import type { Board, CanvasBackground } from './storage';
 import { ensureFrameFills, fitFrameFills } from './frame-fills';
 import { formatVectorMatrix, type VectorMatrixRow } from './vector-matrix';
+import { BoardComponentPicker, BoardComponentPreview, type BoardComponentLayer } from './BoardComponentDialogs';
 import '@excalidraw/excalidraw/index.css';
 
 const choices = [
@@ -47,7 +48,7 @@ export function legacyElements(board:Board) {
  return convertToExcalidrawElements(shapes,{regenerateIds:false});
 }
 
-export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme,onThemeChange}:{board:Board;update:(board:Board)=>void;saveStatus:'saving'|'saved'|'not-saved'|'sync-unavailable'|null;onBack:()=>void;onGuestSignIn?:()=>void;theme:'light'|'dark';onThemeChange:(theme:'light'|'dark')=>void}) {
+export function CanvasEditor({board,boards,update,saveStatus,onBack,onGuestSignIn,theme,onThemeChange}:{board:Board;boards:Board[];update:(board:Board)=>void;saveStatus:'saving'|'saved'|'not-saved'|'sync-unavailable'|null;onBack:()=>void;onGuestSignIn?:()=>void;theme:'light'|'dark';onThemeChange:(theme:'light'|'dark')=>void}) {
  const [api,setApi]=useState<ExcalidrawImperativeAPI|null>(null);
  const [open,setOpen]=useState(false);
  const [flowchartsOpen,setFlowchartsOpen]=useState(false);
@@ -71,6 +72,9 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
  const [swapTarget,setSwapTarget]=useState<{x:number;y:number;width:number;height:number;angle:number}|null>(null);
  const [codeBlocks,setCodeBlocks]=useState<Array<{id:string;x:number;y:number;width:number;height:number;angle:number;zoom:number;data:Record<string,unknown>}>>([]);
  const [figureArrowheads,setFigureArrowheads]=useState<FigureArrowMarker[]>([]);
+ const [boardComponentLayers,setBoardComponentLayers]=useState<BoardComponentLayer[]>([]);
+ const [boardComponentPickerOpen,setBoardComponentPickerOpen]=useState(false);
+ const [previewBoardComponentId,setPreviewBoardComponentId]=useState<string|null>(null);
  const [matrices,setMatrices]=useState<Array<{element:ExcalidrawTextElement;x:number;y:number;zoom:number;editing:boolean}>>([]);
  const [matrixEdit,setMatrixEdit]=useState<{id:string;x:number;y:number;value:string}|null>(null);
  const [activeTool,setActiveTool]=useState('selection');
@@ -161,6 +165,12 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
     return markers;
    });
    setFigureArrowheads(previous=>JSON.stringify(previous)===JSON.stringify(arrowheads)?previous:arrowheads);
+   const componentLayers=elements.flatMap(element=>{
+    if(element.isDeleted||element.customData?.kind!=='openboard-board-component')return[];
+    const boardId=element.customData.boardId;
+    return typeof boardId==='string'?[{id:element.id,boardId,text:String(element.customData.previewText??'')}]:[];
+   });
+   setBoardComponentLayers(previous=>JSON.stringify(previous)===JSON.stringify(componentLayers)?previous:componentLayers);
    const matrixOverlays=elements.flatMap(element=>!element.isDeleted&&element.type==='text'&&element.customData?.kind==='openboard-vector-matrix'?[{element:{...element},x:(element.x+state.scrollX)*state.zoom.value,y:(element.y+state.scrollY)*state.zoom.value,zoom:state.zoom.value,editing:state.editingTextElement?.id===element.id}]:[]);
    setMatrices(previous=>JSON.stringify(previous)===JSON.stringify(matrixOverlays)?previous:matrixOverlays);
    if(canvasRef.current){
@@ -317,6 +327,26 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
    const [base]=convertToExcalidrawElements([{type:'rectangle',x,y,width:460,height:300,roughness:0}],{regenerateIds:true});
    const block={...base,strokeColor:'transparent',backgroundColor:'#ffffff01',fillStyle:'solid' as const,link:null,customData:{kind:'arc-code-block',code:'',filename:'',language:'python'}};
    api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),block],captureUpdate:CaptureUpdateAction.IMMEDIATELY});
+ }
+ function insertBoardComponent(boardId:string,text:string){
+  if(!api)return;
+  const source=boards.find(item=>item.id===boardId&&!item.deletedAt);
+  if(!source)return;
+  const state=api.getAppState(),width=300,height=190;
+  const existing=api.getSceneElements().filter(item=>item.customData?.kind==='openboard-board-component').length;
+  const x=state.width/(2*state.zoom.value)-state.scrollX-width/2;
+  const y=state.height/(2*state.zoom.value)-state.scrollY-height/2+existing*(height+28);
+  const componentId=crypto.randomUUID(),groupId=crypto.randomUUID();
+  const shapes:ExcalidrawElementSkeleton[]=[
+   {id:componentId,type:'rectangle',x,y,width,height,strokeColor:'#222222',backgroundColor:'#ffffff',fillStyle:'solid',roughness:0,strokeWidth:1.6,roundness:{type:ROUNDNESS.ADAPTIVE_RADIUS,value:12},groupIds:[groupId],customData:{kind:'openboard-board-component',boardId,previewText:text}},
+   {type:'text',x:x+width/2,y:y+75,width:width-40,height:40,text:source.name,fontFamily:FONT_FAMILY.Helvetica,fontSize:20,strokeColor:'#222222',textAlign:'center',verticalAlign:'middle',groupIds:[groupId],customData:{kind:'openboard-board-component-label',boardComponentId:componentId}},
+  ];
+  if(text){const summary=text.replace(/\s+/g,' ').trim();const canvasSummary=summary.length>68?`${summary.slice(0,65)}…`:summary;shapes.push({type:'text',x:x+width/2,y:y+118,width:width-48,height:38,text:canvasSummary,fontFamily:FONT_FAMILY.Helvetica,fontSize:13,strokeColor:'#555555',textAlign:'center',verticalAlign:'top',groupIds:[groupId],customData:{kind:'openboard-board-component-description',boardComponentId:componentId}})}
+  const created=convertToExcalidrawElements(shapes,{regenerateIds:false});
+  const component=created[0],title=created[1];
+  api.updateScene({elements:[...api.getSceneElementsIncludingDeleted(),...created],appState:{selectedElementIds:{[component.id]:true,[title.id]:true}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
+  api.scrollToContent(created,{fitToContent:true});
+  setBoardComponentPickerOpen(false);
  }
  function beginVectorMatrix(){
   clearSelection();setOpen(false);setFlowchartsOpen(false);setBackgroundOpen(false);setVectorMatrixPosition(null);setVectorMatrixTool(true);
@@ -616,10 +646,13 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
    const {x,y}=pointer.origin;
    const text=textAt(x,y);
    if(text){
+    const componentId=String(text.customData?.kind??'').startsWith('openboard-board-component-')?text.customData?.boardComponentId:text.type==='text'?text.containerId:undefined;
+    if(typeof componentId==='string'&&api.getSceneElements().some(element=>element.id===componentId&&element.customData?.kind==='openboard-board-component')){setPreviewBoardComponentId(componentId);return}
     if(text.customData?.kind==='openboard-vector-matrix')return;
     setTimeout(()=>{if(!api.getAppState().editingTextElement)api.updateScene({appState:{selectedElementIds:{[text.id]:true}}})},0);return;
    }
    const hit=lineAt(x,y)??shapeAt(x,y);
+   if(hit?.customData?.kind==='openboard-board-component'){setPreviewBoardComponentId(hit.id);return}
    if(hit&&hit.id!==pointer.hit.element?.id&&!hit.groupIds.length)setTimeout(()=>{if(!api.getAppState().editingTextElement)api.updateScene({appState:{selectedElementIds:{[hit.id]:true}}})},0);
  };
  function start(e:ReactPointerEvent<HTMLButtonElement>){const panel=e.currentTarget.parentElement;const bounds=canvasRef.current?.getBoundingClientRect();if(!panel||!bounds)return;const r=panel.getBoundingClientRect();drag.current={x:e.clientX,y:e.clientY,left:r.left-bounds.left,top:r.top-bounds.top,moved:false};e.currentTarget.setPointerCapture(e.pointerId)}
@@ -634,6 +667,8 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   {richText.map(({element,x,y,zoom,editing})=>{const style=textStyle(element);if(!style||editing)return null;return <div key={element.id} className="rich-text-overlay" aria-hidden="true" style={{left:x,top:y,width:element.width*zoom,height:element.height*zoom,fontFamily:fontName(element.fontFamily),fontSize:element.fontSize*zoom,lineHeight:element.lineHeight,color:style.color,fontWeight:style.bold?700:400,fontStyle:style.italic?'italic':'normal',textDecoration:style.underline?'underline':'none',textAlign:element.textAlign as CSSProperties['textAlign'],opacity:element.opacity/100,transform:`rotate(${element.angle}rad)`}}>{element.text}</div>})}
   {vectorMatrixPosition&&<VectorMatrixComposer position={vectorMatrixPosition} onFinish={insertVectorMatrix} onCancel={()=>setVectorMatrixPosition(null)}/>}
   <BoardMenu api={api} name={board.name} theme={theme} canvasColor={board.canvasColor} background={background} onThemeChange={onThemeChange} onOpen={()=>importRef.current?.click()} onShow={clearSelection}/>
+  {boardComponentPickerOpen&&<BoardComponentPicker boards={boards.filter(item=>item.id!==board.id&&!item.deletedAt)} onAdd={insertBoardComponent} onClose={()=>setBoardComponentPickerOpen(false)}/>}
+  {previewBoardComponentId&&<BoardComponentPreview boards={boards} layers={boardComponentLayers} activeId={previewBoardComponentId} onSelect={setPreviewBoardComponentId} onClose={()=>setPreviewBoardComponentId(null)}/>}
   {importError&&<div className="board-menu-error" role="alert">{importError}<button type="button" onClick={()=>setImportError('')} aria-label="Dismiss error">×</button></div>}
   {showProperties&&colorSelection&&<div className="custom-colors" role="group" aria-label="Custom colors">
    <ColorPicker label={colorSelection.canFill?'Stroke':'Text'} value={colorSelection.stroke} onChange={color=>setColor(colorSelection.id,'strokeColor',color)}/>
@@ -660,6 +695,7 @@ export function CanvasEditor({board,update,saveStatus,onBack,onGuestSignIn,theme
   <div className="tool-dock" ref={dockRef} style={position?{left:position.x,top:position.y,transform:'none'}:undefined}>
    <button className="tool-toggle" type="button" aria-expanded={open} aria-controls="drawing-tools" aria-label={open?'Close tools':'Open tools'} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={()=>{drag.current=null}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!open){clearSelection();setFlowchartsOpen(false);setBackgroundOpen(false)}setOpen(v=>!v)}}}><Menu size={20}/></button>
    <button className="flowchart-toggle" type="button" aria-label="Flowcharts" title="Flowcharts" aria-expanded={flowchartsOpen} aria-controls="flowchart-options" onClick={()=>{if(!flowchartsOpen){clearSelection();setOpen(false);setBackgroundOpen(false)}setFlowchartsOpen(value=>!value)}}><Workflow size={19}/></button>
+   <button className="background-toggle board-component-toggle" type="button" aria-label="Attach a board" title="Attach a board" onClick={()=>{setOpen(false);setFlowchartsOpen(false);setBackgroundOpen(false);clearSelection();setBoardComponentPickerOpen(true)}}><PanelsTopLeft size={19}/></button>
    <button className="background-toggle" type="button" aria-label="Canvas background" title="Canvas background" aria-expanded={backgroundOpen} aria-controls="background-options" onClick={()=>{if(!backgroundOpen){clearSelection();setOpen(false);setFlowchartsOpen(false)}setBackgroundOpen(value=>!value)}}><Grid2X2 size={19}/></button>
    <div className={`tool-panel ${open?'is-open':'is-closed'}`} inert={!open}>
     <div id="drawing-tools" className="tools" aria-label="Drawing tools">{choices.map(({type,label,Icon})=><button key={type} onClick={()=>{setShowProperties(false);if(api)api.updateScene({appState:{...api.getAppState(),...preferences.current}});api?.setActiveTool({type,locked:type!=='selection'&&type!=='hand'})}} aria-pressed={activeTool===type} aria-label={label} title={label}><Icon size={18}/><span className="tool-label">{label}</span></button>)}<button onClick={insertCodeBlock} aria-label="Add code block" title="Add code block"><Code2 size={18}/><span className="tool-label">Code block</span></button><button onClick={beginVectorMatrix} aria-pressed={vectorMatrixTool} aria-label="Vector / Matrix" title="Vector / Matrix"><Grid2X2 size={18}/><span className="tool-label">Vector / Matrix</span></button></div>
